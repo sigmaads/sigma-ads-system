@@ -37,13 +37,17 @@ Validate applications:
 ## CI/CD
 
 GitHub Actions runs web lint, the web production build, and the mobile
-TypeScript check on branch pushes and pull requests to `main`. Successful
-pushes to `main` deploy the built web app to Cloudflare Pages.
+TypeScript check on branch pushes and pull requests to `main`.
+
+- Successful pushes to `main` deploy to production at `sigmaads.pages.dev`.
+- Successful pushes to any non-main branch deploy to the shared staging site
+  at `sigmaads-test.pages.dev`. The most recently completed staging deployment
+  replaces the previous one; pull request events do not deploy.
 
 To enable deployment:
 
-1. Create a Cloudflare Pages project named `sigmaads` with `main` as its
-   production branch.
+1. Create Cloudflare Pages projects named `sigmaads` and `sigmaads-test`, each
+   with `main` as its production branch.
 2. Create a Cloudflare API token with Account / Cloudflare Pages / Edit
    permission.
 3. Add these repository secrets under GitHub Settings → Secrets and variables
