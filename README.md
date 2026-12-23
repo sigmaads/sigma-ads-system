@@ -33,3 +33,23 @@ Install dependencies:
 Validate applications:
 
     pnpm check
+
+## CI/CD
+
+GitHub Actions runs web lint, the web production build, and the mobile
+TypeScript check on branch pushes and pull requests to `main`. Successful
+pushes to `main` deploy the built web app to Cloudflare Pages.
+
+To enable deployment:
+
+1. Create a Cloudflare Pages project named `sigma-ads` with `main` as its
+   production branch.
+2. Create a Cloudflare API token with Account / Cloudflare Pages / Edit
+   permission.
+3. Add these repository secrets under GitHub Settings → Secrets and variables
+   → Actions:
+   - `CLOUDFLARE_API_TOKEN`
+   - `CLOUDFLARE_ACCOUNT_ID`
+
+Until both secrets are configured, CI still passes and the deploy job reports
+that deployment was skipped. Never commit or share the API token.
