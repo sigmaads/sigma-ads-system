@@ -1,0 +1,29 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Build outputs
+dist/
+build/
+.expo/
+.expo-shared/
+
+# Environment secrets
+.env
+.env.*
+!.env.example
+
+# Operating system
+.DS_Store
+
+# Editors
+.vscode/
+.idea/
+
+# Logs
+*.log
+
+# Local databases and temporary files
+*.db
+*.sqlite
+*.sqlite3

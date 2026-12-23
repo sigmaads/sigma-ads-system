@@ -1,0 +1,11 @@
+{
+  "name": "sigma-ads-system",
+  "private": true,
+  "version": "0.1.0",
+  "packageManager": "pnpm@10.34.10",
+  "scripts": {
+    "check:web": "pnpm --filter web build",
+    "check:mobile": "pnpm --filter mobile typecheck",
+    "check": "pnpm check:web && pnpm check:mobile"
+  }
+}
