@@ -93,9 +93,56 @@ jobs:
           command: pages deploy dist --project-name=sigmaads --branch=main
           gitHubToken: ${{ secrets.GITHUB_TOKEN }}
 
+  build-test-web:
+    name: Build web for shared staging
+    needs: validate
+    if: github.event_name == 'push' && github.ref != 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: staging
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          version: 10.34.10
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Check staging Supabase configuration
+        run: |
+          test -n "$VITE_SUPABASE_URL" || { echo "::error::VITE_SUPABASE_URL is missing from the staging environment."; exit 1; }
+          test -n "$VITE_SUPABASE_ANON_KEY" || { echo "::error::VITE_SUPABASE_ANON_KEY is missing from the staging environment."; exit 1; }
+        env:
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+
+      - name: Build staging web application
+        run: pnpm --filter web build
+        env:
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+
+      - name: Upload staging web build
+        uses: actions/upload-artifact@v7
+        with:
+          name: web-build-staging
+          path: apps/web/dist
+          if-no-files-found: error
+          retention-days: 1
+
   deploy-test:
     name: Deploy non-main branch to shared staging
-    needs: validate
+    needs: build-test-web
     if: github.event_name == 'push' && github.ref != 'refs/heads/main'
     runs-on: ubuntu-latest
     concurrency:
@@ -109,7 +156,7 @@ jobs:
       - name: Download web build
         uses: actions/download-artifact@v8
         with:
-          name: web-build
+          name: web-build-staging
           path: dist
 
       - name: Check Cloudflare configuration

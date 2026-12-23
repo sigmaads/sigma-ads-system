@@ -1,122 +1,178 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
+import { useEffect, useState } from 'react'
+import type { Session } from '@supabase/supabase-js'
+import { AdminWorkspace } from './AdminWorkspace'
+import { AuthScreen } from './AuthScreen'
+import type { AppRole, Database } from './database.types'
+import { supabase } from './lib/supabase'
+import { WorkerWorkspace } from './WorkerWorkspace'
 import './App.css'
 
-function App() {
-  const [count, setCount] = useState(0)
+type Profile = Pick<Database['public']['Tables']['profiles']['Row'], 'id' | 'display_name' | 'role'>
 
-  return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.tsx</code> and save to test <code>HMR</code>
+export default function App() {
+  const [session, setSession] = useState<Session | null>(null)
+  const [sessionLoading, setSessionLoading] = useState(supabase !== null)
+  const [profileResult, setProfileResult] = useState<{
+    userId: string
+    profile: Profile | null
+    error: string
+  } | null>(null)
+  const [authError, setAuthError] = useState('')
+
+  useEffect(() => {
+    if (!supabase) return
+
+    let active = true
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+      setSession(nextSession)
+      setAuthError('')
+    })
+
+    void supabase.auth.getSession().then(({ data, error }) => {
+      if (!active) return
+      if (error) setAuthError(error.message)
+      setSession(data.session)
+      setSessionLoading(false)
+    }).catch((error: unknown) => {
+      if (!active) return
+      setAuthError(error instanceof Error ? error.message : 'Unable to restore your sign-in.')
+      setSessionLoading(false)
+    })
+
+    return () => {
+      active = false
+      subscription.unsubscribe()
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!supabase || !session?.user) return
+
+    let active = true
+
+    void (async () => {
+      try {
+        const { data, error } = await supabase
+          .from('profiles')
+          .select('id, display_name, role')
+          .eq('id', session.user.id)
+          .single()
+        if (!active) return
+        if (error) {
+          setProfileResult({ userId: session.user.id, profile: null, error: error.message })
+        } else {
+          setProfileResult({ userId: session.user.id, profile: data, error: '' })
+        }
+      } catch (error) {
+        if (!active) return
+        setProfileResult({
+          userId: session.user.id,
+          profile: null,
+          error: error instanceof Error ? error.message : 'Unable to load your account.',
+        })
+      }
+    })()
+
+    return () => {
+      active = false
+    }
+  }, [session])
+
+  async function signOut() {
+    if (!supabase) return
+    try {
+      const { error } = await supabase.auth.signOut()
+      if (error) setAuthError(error.message)
+    } catch (error) {
+      setAuthError(error instanceof Error ? error.message : 'Unable to sign out.')
+    }
+  }
+
+  const currentProfileResult = session && profileResult?.userId === session.user.id
+    ? profileResult
+    : null
+
+  if (!supabase) {
+    return (
+      <main className="config-page">
+        <section className="config-card">
+          <p className="eyebrow">SETUP NEEDED</p>
+          <h1>Connect Supabase</h1>
+          <p className="page-subtitle">
+            Copy <code>apps/web/.env.example</code> to <code>apps/web/.env.local</code>,
+            then set the local Supabase URL and anon key.
           </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
+        </section>
+      </main>
+    )
+  }
 
-      <div className="ticks"></div>
+  if (sessionLoading) {
+    return <main className="config-page"><p aria-live="polite">Checking your sign-in…</p></main>
+  }
 
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
+  if (!session) {
+    return (
+      <>
+        {authError && <p className="global-error" role="alert">{authError}</p>}
+        <AuthScreen client={supabase} />
+      </>
+    )
+  }
 
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
+  if (!currentProfileResult) {
+    return <main className="config-page"><p aria-live="polite">Loading your account…</p></main>
+  }
+
+  if (currentProfileResult.error || !currentProfileResult.profile) {
+    return (
+      <main className="config-page">
+        <section className="config-card">
+          <p className="eyebrow">ACCOUNT SETUP</p>
+          <h1>We could not load your role</h1>
+          <p className="page-subtitle">
+            {currentProfileResult.error || 'Your Worker profile is not available yet. Ask an Admin to check your account setup.'}
+          </p>
+          <button className="button button-quiet" onClick={() => void signOut()} type="button">Sign out</button>
+        </section>
+      </main>
+    )
+  }
+
+  const profile = currentProfileResult.profile
+
+  if (!isAppRole(profile.role)) {
+    return (
+      <main className="config-page">
+        <section className="config-card">
+          <h1>Account role is not recognized</h1>
+          <p className="page-subtitle">Ask an Admin to review your account, then sign in again.</p>
+          <button className="button button-quiet" onClick={() => void signOut()} type="button">Sign out</button>
+        </section>
+      </main>
+    )
+  }
+
+  return profile.role === 'admin' ? (
+    <AdminWorkspace
+      authError={authError}
+      client={supabase}
+      displayName={profile.display_name}
+      onSignOut={() => void signOut()}
+      userId={session.user.id}
+    />
+  ) : (
+    <WorkerWorkspace
+      authError={authError}
+      client={supabase}
+      displayName={profile.display_name}
+      email={session.user.email ?? ''}
+      onSignOut={() => void signOut()}
+      userId={session.user.id}
+    />
   )
 }
 
-export default App
+function isAppRole(role: unknown): role is AppRole {
+  return role === 'admin' || role === 'worker'
+}
