@@ -42,7 +42,7 @@ pushes to `main` deploy the built web app to Cloudflare Pages.
 
 To enable deployment:
 
-1. Create a Cloudflare Pages project named `sigma-ads` with `main` as its
+1. Create a Cloudflare Pages project named `sigmaads` with `main` as its
    production branch.
 2. Create a Cloudflare API token with Account / Cloudflare Pages / Edit
    permission.
