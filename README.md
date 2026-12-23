@@ -28,9 +28,9 @@ Docker Desktop and the Supabase CLI are required. From the repository root:
     supabase db reset --no-seed
     supabase test db
 
-These commands use the local database. The repository is linked to the
-staging project, but migrations are not sent to it until explicitly pushed.
-Review migrations before running `supabase db push --linked`.
+These commands use the local database. Non-main branch pushes apply pending
+migrations to the staging project automatically before the staging site deploys.
+Do not run `supabase db push` locally against the shared staging project.
 
 New Supabase Auth signups receive the `worker` role regardless of signup
 metadata. Clients cannot change their own role. Promote the initial Admin
@@ -89,13 +89,20 @@ To enable deployment:
    - `CLOUDFLARE_API_TOKEN`
    - `CLOUDFLARE_ACCOUNT_ID`
 
-Until both secrets are configured, CI still passes and the deploy job reports
-that deployment was skipped. Never commit or share the API token.
+Until both secrets are configured, Cloudflare deployment is skipped. Never
+commit or share the API token.
 
 Non-main branch builds use the GitHub Actions `staging` environment. It
-contains the `VITE_SUPABASE_URL` variable and `VITE_SUPABASE_ANON_KEY` secret
-for the staging Supabase project, and the staging Auth URL configuration
-allows `https://sigmaads-test.pages.dev`. Main builds do not receive staging
-credentials; configure a separate production Supabase environment before
-deploying the production app with Supabase integration. CI deploys the web
-build only and does not apply database migrations.
+contains `VITE_SUPABASE_URL` and `SUPABASE_PROJECT_REF` variables, plus
+`VITE_SUPABASE_ANON_KEY`, `SUPABASE_ACCESS_TOKEN`, and `SUPABASE_DB_PASSWORD`
+secrets for the staging Supabase project. Non-main pushes apply pending
+migrations before deploying to `https://sigmaads-test.pages.dev`; pull requests
+and main pushes do not run staging migrations. Migration jobs are serialized,
+and a failed migration blocks the staging deploy. Use a Supabase access token
+scoped to the staging project. Never commit or share the access token or
+database password.
+
+The staging Auth URL configuration allows `https://sigmaads-test.pages.dev`.
+Main builds do not receive staging credentials; configure a separate
+production Supabase environment and migration job before deploying the
+production app with Supabase integration.
